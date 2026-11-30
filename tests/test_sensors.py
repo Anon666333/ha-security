@@ -23,6 +23,20 @@ class Entity:
 
 
 class SensorTests(unittest.IsolatedAsyncioTestCase):
+    async def test_network_notices_exposure_is_separate_from_login_assessment(self):
+        await self.monitor.async_refresh()
+        self.monitor.history.add("network_notice", self.account.id, token_id="record",
+                                 source_ip="8.8.8.8", notice_level="information",
+                                 previous_network={"source_ip": "1.1.1.1"})
+        overview = self.module.SecurityOverviewSensor(self.monitor)
+        self.assertNotIn("network_notices", overview.extra_state_attributes)
+        self.monitor.expose_network = True
+        self.assertEqual(overview.extra_state_attributes["network_notices_total"], 1)
+        self.assertEqual(overview.extra_state_attributes["network_notice_status"], "disabled")
+        self.monitor.enricher = AsyncMock()
+        self.assertEqual(overview.extra_state_attributes["network_notice_status"], "observing")
+        self.assertIn("network_notices", overview._unrecorded_attributes)
+
     def setUp(self):
         modules = {}
         for name in (

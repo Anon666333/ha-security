@@ -6,6 +6,7 @@ from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN
 from .risk import summary as login_summary, parse_time
+from .network_activity import notices
 
 LOGIN_METRICS = ("successful_logins_24h", "last_successful_login", "correlated_failed_attempts_24h", "security_status")
 
@@ -223,6 +224,7 @@ class SecurityOverviewSensor(SensorEntity):
     _attr_name = "HA Security Overview"
     _attr_unique_id = f"{DOMAIN}_overview"
     _attr_icon = "mdi:shield-account"
+    _unrecorded_attributes = frozenset({"network_notices"})
 
     def __init__(self, monitor):
         self.monitor = monitor
@@ -255,6 +257,8 @@ class SecurityOverviewSensor(SensorEntity):
             "tracking_reason": self.monitor.sessions.reason,
             "tracking_started_at": self.monitor.sessions.started_at,
             "network_details_enabled": self.monitor.expose_network,
+            "network_notice_status": "observing" if self.monitor.enricher else "disabled",
+            **(notices(self.monitor.history) if self.monitor.expose_network else {}),
             "last_successful_scan": self.monitor.last_successful_scan,
         }
 

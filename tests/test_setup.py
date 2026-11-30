@@ -256,6 +256,26 @@ class SetupTests(unittest.IsolatedAsyncioTestCase):
         response = await registered["query_audit"].args[3](SimpleNamespace(data={"text": "Matt"}))
         self.assertGreater(response["total"], 0)
 
+    async def test_network_notice_audit_category_and_network_privacy(self):
+        register = self.module.audit_module.async_register_admin_service
+        register.reset_mock()
+        await self.module.async_setup_entry(self.hass, self.entry)
+        registered = {item.args[2]: item for item in register.call_args_list}
+        monitor = self.hass.data["ha_security"]
+        monitor.history.add("network_notice", "u", token_id="llt", source_ip="8.8.8.8",
+                            previous_network={"source_ip": "1.1.1.1", "country": "Canada"},
+                            current_network={"source_ip": "8.8.8.8", "country": "United States"})
+        query = registered["query_audit"].args[3]
+        response = await query(SimpleNamespace(data={"category": "inventory", "kind": "network_notice"}))
+        self.assertEqual(response["total"], 1)
+        row = response["records"][0]
+        self.assertNotIn("source_ip", row)
+        self.assertNotIn("previous_network", row)
+        self.assertNotIn("current_network", row)
+        monitor.expose_network = True
+        response = await query(SimpleNamespace(data={"category": "inventory", "kind": "network_notice"}))
+        self.assertEqual(response["records"][0]["previous_network"]["source_ip"], "1.1.1.1")
+
     async def test_service_subscription_and_shutdown_flush(self):
         await self.module.async_setup_entry(self.hass, self.entry)
         event_type, listener = self.hass.bus.async_listen.call_args.args

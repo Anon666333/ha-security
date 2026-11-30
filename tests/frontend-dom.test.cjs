@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 const {document,window}=parseHTML('<html><body></body></html>');
 // linkedom exposes select.value as read-only; emulate the native setter.
 const selectValue=Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype,'value');
-Object.defineProperty(window.HTMLSelectElement.prototype,'value',{get:selectValue.get,set(value){for(const option of this.querySelectorAll('option')) option.selected=option.value===value;}});
+Object.defineProperty(window.HTMLSelectElement.prototype,'value',{get:selectValue.get,set(value){for(const option of this.querySelectorAll('option')) option.selected=false;const chosen=[...this.querySelectorAll('option')].find(option=>option.value===value);if(chosen)chosen.selected=true;}});
 Object.defineProperty(Object.getPrototypeOf(document.createElement('details')),'open',{get(){return this.hasAttribute('open');},set(value){if(value)this.setAttribute('open','');else this.removeAttribute('open');},configurable:true});
 let timer;
 vm.runInNewContext(fs.readFileSync('custom_components/ha_security/www/ha-security-card.js','utf8'),{
@@ -95,12 +95,12 @@ console.log('DOM identity, live counts, dropdown preservation, arrival ordering,
  assert.ok(root.innerHTML.includes('light.kitchen'));
  assert.ok(root.innerHTML.includes('Credential match: Found'));
  assert.ok(!root.innerHTML.includes('lock.unlock'));
- root.querySelector('[data-mode="direct"]').onclick();await new Promise(resolve=>setImmediate(resolve));
+ root.querySelector('[data-activity-mode]').value='direct';root.querySelector('[data-activity-mode]').dispatchEvent(new window.Event('change'));await new Promise(resolve=>setImmediate(resolve));
  assert.equal(requests.at(-1).service_data.category,'inventory');
  assert.ok(root.innerHTML.includes('Existing credential first observed'));
  assert.ok(!root.innerHTML.includes('Matt submitted light.turn_on'));
  assert.ok(!root.innerHTML.includes('light.kitchen'));
- root.querySelector('[data-mode="connections"]').onclick();await new Promise(resolve=>setImmediate(resolve));
+ root.querySelector('[data-activity-mode]').value='connections';root.querySelector('[data-activity-mode]').dispatchEvent(new window.Event('change'));await new Promise(resolve=>setImmediate(resolve));
  assert.ok(root.innerHTML.includes(selected.session_id));
  assert.ok(root.innerHTML.includes('WebSocket connection connected'));
  const before=requests.length;
@@ -119,7 +119,7 @@ console.log('DOM identity, live counts, dropdown preservation, arrival ordering,
  assert.equal(root.querySelectorAll('[data-credential-choice]').length,2);
  const dropdown=root.querySelector('[data-id="credential-filter"]');dropdown.open=true;
  assert.ok(dropdown.getAttribute('style').includes('overflow:visible'));
- assert.ok(root.querySelector('style').textContent.includes('ha-card{overflow:visible'));
+ assert.ok(/ha-card\{[^}]*overflow:visible/.test(root.querySelector('style').textContent));
  card.loadActivity=async()=>{};
  const agent=root.querySelector('[data-credential-choice="agent"]');agent.checked=false;agent.onchange();card.render(true);
  assert.ok(card.hiddenCredentials.has('agent'));assert.equal(root.querySelector('[data-id="credential-filter"]'),dropdown);assert.ok(dropdown.open);
@@ -135,7 +135,7 @@ console.log('DOM identity, live counts, dropdown preservation, arrival ordering,
  filterCard.hass={states:{},callWS:async request=>{lastFilter=request.service_data;const records=activity.filter(r=>!request.service_data.exclude_token_ids.includes(r.token_id));return {response:{records,total:records.length,credential_options:choices,activity_api_version:2}};}};
  await filterCard.loadActivity(0);
  const filterRoot=filterCard.shadowRoot;
- const controls=filterRoot.querySelector('.activity-filters');
+ const controls=filterRoot.querySelector('[role="tabpanel"]:not([hidden])');
  assert.ok(controls.querySelector('.date-filters [data-date="since"]'));
  assert.ok(controls.querySelector('.date-filters [data-date="until"]'));
  assert.ok(controls.querySelector('.identity-filters [data-activity-user]'));
@@ -160,4 +160,17 @@ console.log('DOM identity, live counts, dropdown preservation, arrival ordering,
  assert.equal(filterRoot.querySelector('[data-credential-choice="agent"]').checked,true);
  filterCard.disconnectedCallback();
  console.log('Python-to-DOM related activity contract passed: live row IDs, action, baseline, connection, stale filters and explicit missing-ID/version diagnostics');
+
+ // Multiple notices for one credential must retain distinct DOM identities.
+ const noticeCard=document.createElement('ha-security-card');document.body.appendChild(noticeCard);noticeCard.setConfig({});noticeCard.tab='notices';
+ const notice={id:'notice-1',kind:'network_notice',token_id:'same-credential',user_id:'u',messages:['Different country for this credential'],country_changed:true,previous_network:{country:'Canada'},current_network:{country:'United States'}};
+ let noticeRevision=0;
+ const updateNotices=rows=>{noticeCard.hass={states:{overview:{entity_id:'overview',state:'1',last_updated:String(++noticeRevision),attributes:{ha_security_metric:'overview',network_notice_status:'observing',network_details_enabled:true,network_notices:rows}}}};};
+ updateNotices([notice]);
+ const noticeRoot=noticeCard.shadowRoot;const openNotice=noticeRoot.querySelector('[data-id="notice-1"]');openNotice.open=true;
+ updateNotices([{...notice,id:'notice-2'},notice]);
+ assert.equal(noticeRoot.querySelector('[data-id="notice-1"]'),openNotice);assert.ok(openNotice.open);
+ assert.ok(noticeRoot.querySelector('[data-id="notice-2"]'));
+ noticeCard.disconnectedCallback();
+ console.log('Network notices preserve expansion and distinct rows for a shared credential');
 })().catch(error=>{console.error(error);process.exitCode=1;});
