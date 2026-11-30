@@ -57,6 +57,8 @@ Audit and session actions show user names alongside IDs and offer a user dropdow
 - [Configuration, troubleshooting and development reference](docs/reference.md)
 - [Report an issue](https://github.com/Anon666333/ha-security/issues)
 
+Licensed under the [MIT License](LICENSE).
+
 HA Security is an experimental, read-only custom integration. It does not block users or revoke credentials automatically.
 I built this for me, it was a gap that bothered me with Home Assistant, and I hope it helps someone else too :)
 Feel free to submit a PR if you see a gap in it, would love for this to to grow further!

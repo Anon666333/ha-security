@@ -4,6 +4,8 @@ Published releases use `vMAJOR.MINOR.PATCH` tags matching the integration manife
 
 ## [0.1.24]
 
+- Add an MIT license.
+
 - Add informational ISP/network and country-change notices for observed credential use, including LLTs and existing app tokens. Security flags are unchanged.
 - Learn existing networks quietly, retain familiarity across restarts, and group repeated identical transitions to one notice per credential per 24 hours. Public-IP enrichment is required; unavailable lookups do not generate notices.
 - Add a searchable Network notices tab with before/after details and related credential activity.
