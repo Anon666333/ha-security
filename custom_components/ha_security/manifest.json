@@ -7,6 +7,8 @@
   "config_flow": true,
   "dependencies": [
     "api",
+    "auth",
+    "http",
     "websocket_api"
   ],
   "documentation": "https://github.com/Anon666333/ha-security",

@@ -528,7 +528,7 @@ polling. Do not share raw auth storage or tokens as test evidence.
 
 The integration bundles an original shield-and-home icon in
 `custom_components/ha_security/brand/`, with transparent 256px and 512px assets
-and dark-mode equivalents. The editable SVG is included. Home Assistant 2026.3+
+and dark-mode equivalents. The editable source is [docs/icon.svg](icon.svg). Home Assistant 2026.3+
 loads these local assets without a separate brands submission:
 [Home Assistant branding documentation](https://developers.home-assistant.io/blog/2026/02/24/brands-proxy-api/).
 
