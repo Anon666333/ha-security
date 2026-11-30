@@ -2,6 +2,17 @@
 
 Published releases use `vMAJOR.MINOR.PATCH` tags matching the integration manifest.
 
+## [0.1.24]
+
+- Add an MIT license.
+
+- Add informational ISP/network and country-change notices for observed credential use, including LLTs and existing app tokens. Security flags are unchanged.
+- Learn existing networks quietly, retain familiarity across restarts, and group repeated identical transitions to one notice per credential per 24 hours. Public-IP enrichment is required; unavailable lookups do not generate notices.
+- Add a searchable Network notices tab with before/after details and related credential activity.
+- Improve dashboard filters, return navigation, keyboard tabs, text sizes and touch controls. Keep the overview at the top, expanded by default and collapsible, with a single login-summary line below the user cards.
+- Replace the redraw-only refresh button with Scan now, add scan feedback, and improve activity error and date-range handling.
+- Update Marketplace installation instructions while keeping HACS instructions for older Home Assistant versions. Require repository validation, hassfest and tests before publishing.
+
 ## [0.1.23]
 
 - Project recorded HTTP source IPs into Credentials and IP history, with source/time labels while preserving HA inventory metadata.

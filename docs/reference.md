@@ -108,7 +108,7 @@ After updating and restarting HA, open **Settings → Dashboards → Resources**
 
 Replace the separate dashboard's raw configuration with
 [dashboards/security.yaml](../dashboards/security.yaml), then refresh the browser.
-The card is bundled with the integration; no extra HACS frontend repository
+The card is bundled with the integration; no extra frontend repository
 or external scripts are needed. When a future release changes the card, update
 the resource's version query and refresh. If HA reports "Custom element doesn't
 exist: ha-security-card", check the module resource and restart/refresh.
@@ -268,7 +268,7 @@ never automatically installed or overwritten.
 
 ### Validation checklist
 
-After updating via HACS and restarting Core, verify the thirteen sensors per user,
+After updating via Marketplace or HACS and restarting Core, verify the thirteen sensors per user,
 run Scan authentication now and Get authentication inventory, make a harmless
 user-attributed service call, then search for that event. Check options reload,
 history preservation across restart, and non-admin denial of audit actions.
@@ -312,24 +312,35 @@ Only explicitly selected metadata enters snapshots;
 raw token values, JWT keys, credential objects, and auth-object representations
 are never logged or retained by this integration.
 
-## Install with HACS
+## Install with Marketplace
 
-The repository must be public. The installable integration and `hacs.json`
-must be on the default branch or in a published release before using these
-steps; an open development PR alone is not an installable HACS version.
+On Home Assistant 2026.11 or later:
 
-1. Open HACS → menu → **Custom repositories**.
-2. Add `https://github.com/Anon666333/ha-security` with type **Integration**.
-3. Find **HA Security** in HACS and download it.
-4. Restart Home Assistant.
-5. Open Settings → Devices & services → Add Integration → **HA Security**.
+1. Open **Settings → Marketplace → Add from link**.
+2. Enter `https://github.com/Anon666333/ha-security` and select **Add**.
+   Connect GitHub if prompted. Select **Integration** if asked for the type.
+3. Open **HA Security** and install the latest release.
+4. Restart Home Assistant if prompted.
+5. Open **Settings → Devices & services → Add integration → HA Security**.
 6. Choose a polling interval and submit. No YAML is required.
 
-HACS manages file downloads and updates; Home Assistant manages the integration's
-setup and options. Restart Home Assistant after installing an update.
-Published versioned releases provide explicit versions to install and update to.
-The development branch is hidden from the HACS version picker. No default-catalog approval
-is needed to use a custom repository.
+On older Home Assistant versions, open **HACS → menu → Custom repositories**,
+add the same URL as an **Integration**, download HA Security and restart Home
+Assistant. Then add the integration under **Devices & services**.
+
+Marketplace replaces HACS and carries over existing installations and custom
+repositories. There is no need to reinstall HA Security after migrating.
+See [Home Assistant's Marketplace documentation](https://www.home-assistant.io/integrations/marketplace/).
+
+Marketplace and HACS manage downloads and updates; Home Assistant manages setup
+and options. Restart Home Assistant after an update. The dashboard card stays
+bundled with the integration and uses the same `/ha_security/` resource path.
+
+The repository must be public and include `hacs.json` at its root. That filename
+is also used by Marketplace. Publish a GitHub release for each installable
+version; an open PR is not a release. Custom repositories do not need catalog
+approval. HACS hides the default branch from its version picker; use published
+releases for installation on either system.
 
 ## Manual installation on a test instance
 
@@ -352,7 +363,7 @@ after enabling debug logging. Look for `Auth scan completed`. Each successful
 scan includes this marker even with zero users/tokens or unchanged metadata.
 The condensed System Logs view may show only warnings/errors; use the full Core
 log or the downloaded integration debug log for DEBUG entries.
-Downloading through HACS installs the files but does not start monitoring: you
+Installing through Marketplace or HACS downloads the files but does not start monitoring: you
 must also add HA Security under Devices & services.
 
 Metadata includes personal information (names, client URLs, IPs, timestamps).
@@ -435,6 +446,41 @@ hour. The local cache is capped at 1,000 IPs and pruned by audit retention.
 Disabling enrichment stops new lookups but leaves retained cached context.
 Lookup candidates include current token IPs and recent observed session IPs.
 
+### Informational network notices
+
+With Public-IP enrichment enabled, resolved source networks are compared per
+credential across retained REST activity, observed WebSocket connections and HA
+inventory last-use metadata. This includes LLTs and existing app credentials;
+a fresh login is not required. Enable Expose IP/client details to display notices.
+The dashboard's **Network notices** tab provides user/search/type filters,
+before/after IP, ISP/network and country context, and related credential activity.
+Notices are also retained in the audit as `network_notice` (inventory category).
+
+Initial retained resolved history is learned quietly. The first resolved network
+for each credential establishes a baseline. Subsequent ISP/network or country
+changes generate informational notices; a network is labelled not previously seen
+only within that credential's bounded retained familiarity history. Returning to a
+previously seen ISP is distinguished from a newly seen one. An IP change within
+the same known ASN/network and country alone generates no notice. ISP is an
+approximation based primarily on ASN, with organisation as a fallback; it is not
+a verified subscriber ISP. Country and organisation fields can be missing or wrong.
+
+Notices never alter Normal/Review/Likely an issue, count as a login, block access,
+or send automatic notifications. Recognizing a credential does not suppress
+these factual observations. Identical directed network/country transitions are
+grouped to at most one notice per credential per 24 hours. Notice generation runs
+after enrichment on inventory scans, within the existing three-lookup budget.
+Unavailable lookups produce no guessed notice; older results resolving after
+newer assessed evidence do not rewrite the timeline. Disabling enrichment stops
+new comparisons; retained notices remain. No notice does not establish that a
+network was unchanged or that a credential is safe.
+
+Network familiarity persists across restarts, expires with retention, and is
+bounded to 1,000 credentials and 100 entries per familiarity/grouping collection.
+Notice history shares the normal audit cap and retention. The dashboard exposes
+the latest 100 notices; query the audit for additional retained notices. Original
+observation coverage still applies: this is not monitoring of every API request.
+
 Update the separately supplied dashboard YAML to see the connection table,
 context and grouped IP history. Entity detail lists remain capped at 100 rows;
 the audit action supplies further retained metadata, not unlimited archives.
@@ -482,18 +528,17 @@ polling. Do not share raw auth storage or tokens as test evidence.
 
 The integration bundles an original shield-and-home icon in
 `custom_components/ha_security/brand/`, with transparent 256px and 512px assets
-and dark-mode equivalents. The editable SVG is included. Home Assistant 2026.3+
+and dark-mode equivalents. The editable source is [docs/icon.svg](icon.svg). Home Assistant 2026.3+
 loads these local assets without a separate brands submission:
 [Home Assistant branding documentation](https://developers.home-assistant.io/blog/2026/02/24/brands-proxy-api/).
 
-HACS has an [open local-branding frontend issue](https://github.com/hacs/integration/issues/5402)
-which can leave a placeholder even when HA displays the icon correctly. This repo
-ships the supported assets; no undocumented `icon` setting is added to `hacs.json`.
+Older HACS versions may show a placeholder icon; see the [local-branding frontend issue](https://github.com/hacs/integration/issues/5402)
+for background. This repo ships the supported assets; no undocumented `icon` setting is added to `hacs.json`.
 
-Releases follow stable semantic versions: the manifest contains `0.1.10`, and
-its matching GitHub tag/release is `v0.1.10`. HACS uses **published GitHub releases**
-for named versions; creating a tag alone is insufficient:
-[HACS version documentation](https://hacs.xyz/docs/publish/start/#versions).
+Releases follow stable semantic versions: for example, manifest version
+`0.1.24` matches GitHub tag/release `v0.1.24`. Marketplace and HACS use
+**published GitHub releases** for named versions; a tag alone is insufficient.
+See [Marketplace releases and updates](https://contributors.home-assistant.io/marketplace/guides/releases/).
 No version belongs in `hacs.json`.
 
 For each future release:
@@ -503,19 +548,24 @@ For each future release:
    pre-1.0, and major for incompatible changes once 1.0 is reached.
 2. Add the matching version's notes to `CHANGELOG.md`, including any update steps.
    Update the README and dashboard module resource query to the same version.
-3. Open a PR. CI checks the release metadata, Python 3.13/3.14 behavior and frontend.
-4. Merge when ready. Only a tested push to `main` publishes the matching tag and
+3. Open a PR. CI runs repository checks with `hacs/action`, integration checks
+   with `hassfest`, release metadata checks, Python 3.13/3.14 tests and frontend tests.
+   The validation jobs use read-only repository permissions and do not post PR comments.
+4. Merge when ready. All three jobs (unit, repository and integration validation)
+   must pass before a push to `main` publishes the matching tag and
    GitHub release automatically. The workflow needs repository Actions enabled
    and permission to create releases. If publication fails, correct the cause and
    rerun the workflow; an existing tag at the same tested commit can be reused.
-5. Verify the release's **Publish tested release** job succeeded. HACS will pick up
-   the published version on its next refresh. Install the update, restart Core,
+5. Verify the release's **Publish tested release** job succeeded. Marketplace
+   and HACS pick up the published version through their update checks. Custom
+   repositories in Marketplace need a GitHub connection for updates; checks run
+   every 48 hours, so a new release may take time to appear. Install the update, restart Core,
    update the dashboard resource query and refresh the browser.
 
 Published tags are never moved, and published releases are never overwritten.
 Repeated runs with an already published manifest version create no update. Keep
 version bumps separate from unreleased intermediate commits: once GitHub releases
-exist, changes on `main` alone are not a new HACS version. The workflow uses
+exist, changes on `main` alone do not create an installable update. The workflow uses
 GitHub's source archive; no custom release ZIP or runtime dependency is required.
 Run `python scripts/release.py` locally to validate release metadata without
 publishing anything.
@@ -761,3 +811,20 @@ unchanged IP do not move an old transition into the recent window. This is an
 observation marker, not an assertion of compromise or physical device identity.
 Addresses must already have been captured with Expose IP/client details enabled.
 Optional enrichment includes recent HTTP addresses at the next inventory scan.
+
+## Dashboard controls
+
+**Scan now** requests a fresh credential inventory scan. The header shows scan
+progress and the last successful scan time. **Reload activity** reruns the current
+history query; it does not trigger a new inventory scan.
+
+Each view has its own filters. Activity search applies to the full retained query
+before pagination, or to the fetched HA history window. Use **Filters** for user,
+credential, date and action exclusions. **Reset filters** clears these choices;
+when viewing related activity, the selected credential remains in scope.
+**Back to…** restores the originating view, filters and expanded record.
+
+The **Overview** sits above the tabs and starts expanded. It contains user
+summaries and a short 24-hour login summary. Collapse it when you want
+more room for records; that choice is kept as you switch tabs. Network notices remain informational.
+Use Left/Right, Home and End to switch views from the focused tab.

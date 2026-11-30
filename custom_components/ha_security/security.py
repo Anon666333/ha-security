@@ -84,6 +84,9 @@ class SecurityHistory:
         self.ip_context = data.get("ip_context", {})
         self.sessions = data.get("sessions", [])
         self.recognized = data.get("recognized", {})
+        self.network_activity = data.get("network_activity", {})
+        self.network_baseline_initialized = data.get("network_baseline_initialized", False)
+        self.network_tracking_started_at = data.get("network_tracking_started_at")
         self.prune()
         def recover_names(value):
             if isinstance(value, list):
@@ -119,6 +122,10 @@ class SecurityHistory:
         self.ip_context = {
             ip: row for ip, row in self.ip_context.items()
             if (parse_time(row.get("looked_up_at")) or datetime.min.replace(tzinfo=timezone.utc)) >= cutoff
+        }
+        self.network_activity = {
+            tid: row for tid, row in self.network_activity.items()
+            if (parse_time(row.get("observed_at")) or cutoff) >= cutoff
         }
         active = [row for row in self.sessions if row.get("state") == "connected"]
         ended = [row for row in self.sessions if row.get("state") != "connected"
@@ -233,7 +240,7 @@ class SecurityHistory:
             if (not user_id or row["user_id"] == user_id)
             and (not token_id or (row.get("token_id") or row.get("metadata", {}).get("token_id")) == token_id)
             and ((row.get("token_id") or row.get("metadata", {}).get("token_id")) not in (exclude_token_ids or []))
-            and (category != "inventory" or row["kind"] in {"baseline_initialized", "token_baseline", "new_token", "token_updated", "token_removed", "new_ip", "new_client"} or (row.get("domain") == "system_log" and row.get("service") == "write"))
+            and (category != "inventory" or row["kind"] in {"baseline_initialized", "token_baseline", "new_token", "token_updated", "token_removed", "new_ip", "new_client", "network_notice"} or (row.get("domain") == "system_log" and row.get("service") == "write"))
             and (category != "actions" or (row["kind"] in {"websocket_action", "rest_action", "rest_request"} and not (row.get("domain") == "system_log" and row.get("service") == "write")))
             and (not excluded or not any(fnmatchcase(row.get("method", "") + " " + row.get("endpoint", "") if row["kind"] == "rest_request" else row.get("domain", "") + "." + row.get("service", ""), pattern) for pattern in excluded))
             and (not kind or row["kind"] == kind)
@@ -260,7 +267,7 @@ class SecurityHistory:
             credential = next((s for s in reversed(self.sessions)
                                if s.get("session_id") == detail["session_id"] and s.get("token_id") == tid), {})
         detail["credential_label"] = self.token_labels.get(tid) or credential.get("client_name") or credential.get("client_id") or ("Unnamed credential" if tid else None)
-        labels = {"baseline_initialized": "Initial inventory observed", "token_baseline": "Existing credential first observed", "new_token": "New credential observed", "token_updated": "Credential metadata changed", "token_removed": "Credential removal observed", "new_ip": "New credential IP observed", "new_client": "New client observed", "websocket_action": "WebSocket service command", "rest_action": "REST service command", "service_call": "Service invoked", "login_success": "Successful login observed", "login_failure": "Failed login observed", "recognition_changed": "Recognition changed"}
+        labels = {"baseline_initialized": "Initial inventory observed", "token_baseline": "Existing credential first observed", "new_token": "New credential observed", "token_updated": "Credential metadata changed", "token_removed": "Credential removal observed", "new_ip": "New credential IP observed", "new_client": "New client observed", "websocket_action": "WebSocket service command", "rest_action": "REST service command", "service_call": "Service invoked", "login_success": "Successful login observed", "login_failure": "Failed login observed", "recognition_changed": "Recognition changed", "network_notice": "Network context changed (information)"}
         detail["description"] = labels.get(detail["kind"], detail["kind"].replace("_", " "))
         if detail["kind"] in ("service_call", "websocket_action", "rest_action"):
             detail["description"] += f": {detail.get('domain', '')}.{detail.get('service', '')} (outcome not observed)"
@@ -278,6 +285,9 @@ class SecurityHistory:
             "last_calls": self.with_user_names(self.last_calls),
             "token_labels": self.token_labels, "ip_context": self.ip_context,
             "sessions": self.with_user_names(self.sessions), "recognized": self.recognized,
+            "network_activity": self.network_activity,
+            "network_baseline_initialized": self.network_baseline_initialized,
+            "network_tracking_started_at": self.network_tracking_started_at,
         }
 
     def set_token_label(self, token_id, label):

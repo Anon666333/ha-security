@@ -75,6 +75,9 @@ def register_actions(hass, monitor):
         if not monitor.expose_network:
             for row in result["records"]:
                 row.pop("source_ip", None)
+                if row["kind"] == "network_notice":
+                    row.pop("previous_network", None)
+                    row.pop("current_network", None)
         return result
 
     async def inventory(call):

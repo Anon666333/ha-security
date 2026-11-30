@@ -10,6 +10,7 @@ from time import monotonic
 from .auth_monitor import async_snapshot
 from .security import SecurityHistory
 from .sessions import SessionTracker
+from .network_activity import observe_network_activity, pending_ips
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -142,7 +143,9 @@ class AuthMonitor:
                     ] + [row["source_ip"] for row in self.history.records[-100:]
                          if row["kind"] in ("login_success", "login_failure", "rest_action", "rest_request") and row.get("source_ip")]
                       + [row[key] for row in self.history.sessions[-100:]
-                         for key in ("source_ip", "credential_last_used_ip") if row.get(key)])
+                         for key in ("source_ip", "credential_last_used_ip") if row.get(key)]
+                      + pending_ips(self.history))
+                    observe_network_activity(self.history)
                 except Exception as err:
                     _LOGGER.debug("IP context lookup failed (%s)", type(err).__name__)
             if self.audit:

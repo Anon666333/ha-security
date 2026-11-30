@@ -127,7 +127,7 @@ card._hass.callWS=async value=>{request=value;return {response:{total:1,records:
   card.render();
   assert.ok(root.innerHTML.includes('data-id="activity-legacy" open'));
   assert.ok(root.innerHTML.includes('data-id="activity-legacy-raw" open'));
-  assert.ok(root.innerHTML.includes('<div class="list"><details data-id="activity-legacy" open'));
+  assert.ok(root.innerHTML.includes('aria-busy="false"'));
   root.querySelectorAll=()=>[];
   card._hass.callWS=async()=>{throw new Error('unauthorized');};await card.loadActivity(0);assert.ok(root.innerHTML.includes('Administrator access required'));
   console.log('Related activity attribution, pagination, response and permission checks passed');
@@ -146,3 +146,25 @@ assert.ok(html.includes("recent LLT tokens"));assert.ok(html.includes("last 15 m
 
 const ipHtml=sortCard.row({token_id:"llt",user_id:"u",label:"N8N",observed_source_ip:"192.0.2.2",observed_ip_source:"http_request",recent_ip_change:true,ip_changed:true},[],new Set());
 assert.ok(ipHtml.includes("192.0.2.2"));assert.ok(ipHtml.includes("HTTP request (HA resolved)"));assert.ok(ipHtml.includes("Recent IP change"));assert.ok(ipHtml.includes("HA inventory IP"));
+
+// Informational notices have their own filters and never acquire risk badges.
+const networkCard = new Card(); networkCard.setConfig({}); networkCard.tab='notices';
+const notice = {id:'network-a',kind:'network_notice',token_id:'llt',user_id:'u',user_name:'Matt',credential_label:'Automation',timestamp:'2026-11-30T12:00:00Z',notice_level:'information',network_changed:true,country_changed:false,unfamiliar_network:true,messages:['ISP / network not previously seen for this credential'],previous_network:{organisation:'Home ISP',asn:'AS1',country:'Canada',source_ip:'8.8.8.8'},current_network:{organisation:'<img src=x>',asn:'AS2',country:'Canada'},source_ip:'1.1.1.1',observed_via:'rest_request'};
+const countryNotice = {...notice,id:'network-b',user_id:'v',network_changed:false,country_changed:true,unfamiliar_network:false,messages:['Different country for this credential']};
+networkCard.hass={states:Object.fromEntries([entity('overview',{network_notice_status:'observing',network_details_enabled:true,network_notices:[notice,countryNotice],network_notices_total:2}),entity('refresh_tokens',{user_id:'u',user_name:'Matt'})].map(e=>[e.entity_id,e]))};
+assert.equal(networkCard.displayedRows.length,2);
+assert.ok(html.includes('Information'));
+assert.ok(html.includes('&lt;img src=x&gt;'));
+assert.ok(!html.includes('<img src=x>'));
+assert.ok(html.includes('These notices do not change security flags'));
+assert.ok(html.includes('Network notices (2)'));
+networkCard.filter='new_network';networkCard.render();assert.equal(networkCard.displayedRows.length,1);
+networkCard.filter='country_change';networkCard.render();assert.equal(networkCard.displayedRows[0].id,'network-b');
+networkCard.filter='all';networkCard.user='u';networkCard.render();assert.equal(networkCard.displayedRows.length,1);
+networkCard.query='AS1';networkCard.render();assert.equal(networkCard.displayedRows.length,1);
+networkCard.query='not-here';networkCard.render();assert.equal(networkCard.displayedRows.length,0);assert.ok(html.includes('No matching results'));
+const noticeHtml=networkCard.activityRow(notice,new Set(['activity-network-a']));
+assert.ok(noticeHtml.includes('data-id="activity-network-a" open'));
+assert.ok(noticeHtml.includes('data-related="llt"'));
+assert.ok(!noticeHtml.includes('badge review'));
+console.log('Network notice rendering, escaping, user/search/type filters and activity navigation passed');

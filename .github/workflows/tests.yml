@@ -3,6 +3,22 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  hacs:
+    name: Marketplace repository checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+          comment: "false"
+
+  hassfest:
+    name: Integration validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
   unit:
     runs-on: ubuntu-latest
     strategy:
@@ -21,10 +37,11 @@ jobs:
       - run: node tests/frontend.test.cjs
       - run: npm install --prefix .test-deps --no-save --package-lock=false linkedom@0.18.12
       - run: node tests/frontend-dom.test.cjs
+      - run: node tests/frontend-ux.test.cjs
 
   release:
     name: Publish tested release
-    needs: unit
+    needs: [unit, hacs, hassfest]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
